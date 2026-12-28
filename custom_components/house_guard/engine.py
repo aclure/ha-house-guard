@@ -92,6 +92,8 @@ class HouseGuardEngine:
         self.last_report: dict[str, Any] | None = None
         self.log: deque[dict[str, str]] = deque(maxlen=50)
         self.pictures: dict[str, Path] = {}
+        # Whether each AI gave a usable answer the last time it was asked.
+        self.ai_answered: dict[str, bool] = {}
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
         self._unsubs: list[Callable[[], None]] = []
         self._unsub_start: Callable[[], None] | None = None
@@ -299,6 +301,7 @@ class HouseGuardEngine:
                         "media_content_type": "image/jpeg",
                     }
                 ]
+            self.ai_answered[ai_task] = False
             limit = PICTURE_LIMIT if picture and ai_task != choices[-1] else AI_LIMIT
             try:
                 async with asyncio.timeout(limit):
@@ -310,6 +313,7 @@ class HouseGuardEngine:
                 continue
             found = answer.get("data") if isinstance(answer, dict) else None
             if isinstance(found, dict) and found.get(needed):
+                self.ai_answered[ai_task] = True
                 return found
         return None
 

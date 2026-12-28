@@ -10,6 +10,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+from homeassistant.const import STATE_HOME
 from homeassistant.util import dt as dt_util
 
 from .const import AWAY, NIGHT, NO_ANSWER, UNCHECKED, VACATION
@@ -92,6 +93,23 @@ async def build_report(
             for item in engine.cameras(kind)
             if engine.state(item["camera"]) in NO_ANSWER
         ],
+        "status": {
+            "home": [
+                engine.name(person)
+                for person in settings["away"]["people"]
+                if engine.state(person) == STATE_HOME
+            ]
+            if settings["away"]["people"]
+            else None,
+            "locks": len(settings["doors"]["items"]),
+            "cameras": len(engine.cameras(kind)),
+            "ai": [
+                {"name": engine.name(ai_task), "answered": engine.ai_answered.get(ai_task)}
+                for ai_task in dict.fromkeys(
+                    filter(None, (cameras["ai_task"], cameras["ai_backup"]))
+                )
+            ],
+        },
     }
     report["advice"] = _advice(report)
     report["headline"], report["summary"] = _plain_words(report)
