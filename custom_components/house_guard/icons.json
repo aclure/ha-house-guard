@@ -1,0 +1,17 @@
+{
+  "entity": {
+    "sensor": {
+      "last_report": {
+        "default": "mdi:clipboard-text-clock"
+      },
+      "watch": {
+        "default": "mdi:shield-search"
+      }
+    },
+    "switch": {
+      "house_guard": {
+        "default": "mdi:shield-home"
+      }
+    }
+  }
+}

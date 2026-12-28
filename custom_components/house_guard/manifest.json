@@ -1,0 +1,15 @@
+{
+  "domain": "house_guard",
+  "name": "House Guard",
+  "after_dependencies": ["ai_task", "lock", "person"],
+  "categories": ["security_safety"],
+  "codeowners": ["@aclure"],
+  "config_flow": true,
+  "dependencies": ["camera", "frontend", "http", "media_source", "panel_custom", "websocket_api"],
+  "documentation": "https://github.com/aclure/ha-house-guard",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/aclure/ha-house-guard/issues",
+  "single_config_entry": true,
+  "version": "1.0.0"
+}
