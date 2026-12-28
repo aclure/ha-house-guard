@@ -1,0 +1,30 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "House Guard",
+        "description": "This adds a House Guard page to the left menu. Choose your cameras, doors and people there."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "House Guard is already set up."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_report": {
+        "name": "Last report"
+      },
+      "watch": {
+        "name": "Watch",
+        "state": {
+          "off": "Off",
+          "standby": "Standby",
+          "night": "Night",
+          "away": "Away",
+          "vacation": "Vacation"
+        }
+      }
+    }
+  }
+}
