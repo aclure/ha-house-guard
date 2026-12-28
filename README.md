@@ -77,6 +77,8 @@ A report is written at the end of every watch:
 - **Away report:** 5 minutes after someone is home again. Going back out within those 5 minutes continues the same watch.
 - **Vacation report:** the same, for a watch that ran while your vacation switch was on.
 
+Each report has the summary, what needs a look, totals by rating and by camera, every event with its picture and what set it off, the doors, and a status: doors, cameras, who is home and whether the AI answers.
+
 The lists and counts come straight from what House Guard recorded. The AI only writes the headline and the summary. If no AI answers, you still get the full report, with a simple count instead of the summary.
 
 The headline is sent to your phones, if you want. To see one right away, choose **Report on the last 12 hours** on the **Reports** tab.
