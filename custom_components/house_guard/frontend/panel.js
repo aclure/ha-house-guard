@@ -184,7 +184,7 @@ button:disabled{opacity:.5;cursor:default}
 ul{list-style:none;margin:8px 0 0;padding:0}
 ul.log{max-height:260px;overflow:auto}
 li{display:flex;gap:12px;padding:5px 0;line-height:1.4}
-li time{flex:0 0 118px;color:var(--secondary-text-color)}
+li time,li b{flex:0 0 118px;font-weight:400;color:var(--secondary-text-color)}
 h3{margin:18px 0 0;font-size:14px;font-weight:500}
 details>summary{cursor:pointer;list-style:none;display:grid;gap:4px}
 details>summary::-webkit-details-marker{display:none}
@@ -212,7 +212,7 @@ section>.event:first-child{border-top:0}
 .save{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;align-items:center;gap:12px;padding:12px;background:var(--card-background-color);border-top:1px solid var(--divider-color)}
 .save[hidden]{display:none}
 .err{color:var(--error-color)}
-@media(max-width:480px){.event{grid-template-columns:96px minmax(0,1fr)}.event img{width:96px}li time{flex-basis:92px}}
+@media(max-width:480px){.event{grid-template-columns:96px minmax(0,1fr)}.event img{width:96px}li time,li b{flex-basis:92px}}
 `;
 
 // Home Assistant loads its form parts only when needed, so ask for them.
@@ -242,6 +242,12 @@ const clean = (value) => {
   if (Array.isArray(value)) return value.map(clean);
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== null && v !== "").map(([k, v]) => [k, clean(v)]));
+};
+// What set off the camera, without repeating the camera's own name.
+const trigger = ({ sensor, camera }) => {
+  if (!sensor) return "";
+  const short = sensor.toLowerCase().startsWith(camera.toLowerCase()) ? sensor.slice(camera.length).trim() : sensor;
+  return short ? ` · ${short}` : "";
 };
 const chip = (level) => el("span", { className: `chip ${level}`, textContent: LEVELS[level] || level });
 
@@ -365,7 +371,7 @@ class HouseGuardPanel extends HTMLElement {
   }
 
   _event(event, style) {
-    const words = el("div", {}, chip(event.level), el("small", { textContent: `${this._at(event.ts, style)} · ${event.camera}${event.alerted ? " · alert sent" : ""}` }), el("p", { textContent: event.summary }));
+    const words = el("div", {}, chip(event.level), el("small", { textContent: `${this._at(event.ts, style)} · ${event.camera}${trigger(event)}${event.alerted ? " · alert sent" : ""}` }), el("p", { textContent: event.summary }));
     if (!event.thumb) return el("div", { className: "event bare" }, words);
     const row = el("div", { className: "event" });
     const picture = el("button", { ariaLabel: "Show the picture", onclick: () => this._show(event.full) },
@@ -424,6 +430,29 @@ class HouseGuardPanel extends HTMLElement {
     else list.querySelector("details")?.setAttribute("open", "");
   }
 
+  _rows(rows) {
+    return el("ul", {}, ...rows.map(([name, text]) => el("li", {}, el("b", { textContent: name }), el("span", { textContent: text }))));
+  }
+
+  _totals({ events }) {
+    const cameras = {};
+    for (const { camera } of events) cameras[camera] = (cameras[camera] || 0) + 1;
+    return [
+      ["By rating", Object.entries(LEVELS).map(([level, text]) => `${text} ${events.filter((event) => event.level === level).length}`).join(" · ")],
+      ["By camera", Object.entries(cameras).sort((a, b) => b[1] - a[1]).map(([camera, count]) => `${camera} ${count}`).join(" · ")],
+    ];
+  }
+
+  _statusRows({ status, unlocked, offline, failed }) {
+    return [
+      ...(status.locks ? [["Doors", unlocked.length ? `Not locked: ${unlocked.join(", ")}` : "All locked"]] : []),
+      ...(status.cameras ? [["Cameras", offline.length ? `Offline: ${offline.join(", ")}` : "All online"]] : []),
+      ...(status.home ? [["At home", status.home.join(", ") || "Nobody"]] : []),
+      ...status.ai.map(({ name, answered }, index) => [index ? "Backup AI" : "Main AI", `${name}: ${answered == null ? "not used since the last restart" : answered ? "answered the last time it was asked" : "did not answer the last time it was asked"}`]),
+      ...(status.ai.length ? [["AI checks", failed ? `${failed} failed` : "None failed"]] : []),
+    ];
+  }
+
   _report(report) {
     const day = { weekday: "short", month: "short", day: "numeric" };
     const time = { hour: "numeric", minute: "2-digit" };
@@ -440,11 +469,14 @@ class HouseGuardPanel extends HTMLElement {
         // A report from an older guard does not know these.
         ...(report.moved ? [] : [fact(wrong, "false alarms"), fact(checks.length, "door checks")])),
       ...(report.advice.length ? [el("h3", { textContent: "Needs a look" }), el("ul", {}, ...report.advice.map((text) => el("li", { textContent: text })))] : []),
+      ...(report.events.length ? [el("h3", { textContent: "Totals" }), this._rows(this._totals(report))] : []),
       ...(report.events.length ? [el("h3", { textContent: "What was seen" }), ...report.events.map((event) => this._event(event, style))] : []),
       ...(report.doors.length ? [el("h3", { textContent: "Doors" }), doors.length
         ? el("ul", {}, ...doors.map((door) => el("li", {}, el("time", { textContent: this._at(door.ts, style) }), el("span", { textContent: door.text }))))
         : el("p", { textContent: "All doors were locked at every check." })] : []),
       ...(wrong ? [el("h3", { textContent: "False alarms" }), el("p", { textContent: Object.entries(report.false_alarms).map(([camera, count]) => `${camera} ${count}`).join(", ") })] : []),
+      // Reports from before version 1.1.0 did not keep this.
+      ...(report.status ? [el("h3", { textContent: "Status when this was written" }), this._rows(this._statusRows(report))] : []),
       el("p", { textContent: `Written ${this._at(report.written, { dateStyle: "medium", timeStyle: "short" })}${report.moved ? ` by ${report.moved}.` : report.by_ai ? ", with the summary by AI." : ". No AI answered, so the summary is a simple count."}` }),
       el("button", { className: "red", textContent: "Delete this report", onclick: async (event) => {
         if (event.target.textContent !== "Delete it for good?") { event.target.textContent = "Delete it for good?"; return; }
