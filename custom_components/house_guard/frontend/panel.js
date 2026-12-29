@@ -263,9 +263,20 @@ class HouseGuardPanel extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    this._renew();
     for (const form of this._forms) form.hass = hass;
     if (this._menu) this._menu.hass = hass;
     this._start();
+  }
+
+  // After an update an open page is still the old one. Load the new one, but never lose unsaved changes.
+  _renew() {
+    const url = this._hass.panels?.["house-guard"]?.config?._panel_custom?.module_url;
+    if (!url || import.meta.url.endsWith(url) || this._bar?.hidden === false) return;
+    // Once for each version, so it can't go round in circles.
+    if (sessionStorage.getItem("house-guard-page") === url) return;
+    sessionStorage.setItem("house-guard-page", url);
+    location.reload();
   }
 
   set narrow(value) {
