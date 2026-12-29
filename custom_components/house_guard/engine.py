@@ -72,7 +72,7 @@ AI_STRUCTURE = {
         "selector": {"select": {"options": ["none", "low", "medium", "high"]}},
     },
     "summary": {
-        "description": "What is visible and where, in one to three sentences",
+        "description": "Two or three sentences: what is visible, where, its looks",
         "required": True,
         "selector": {"text": {}},
     },
@@ -692,6 +692,9 @@ class HouseGuardEngine:
             "medium: an unknown person close to the house, lingering, looking around or "
             "carrying something unusual.\n"
             "high: someone trying doors or windows, climbing, masked or armed.\n"
-            "summary: say what is there and where, what it looks like and what it is "
-            "doing. If nothing is there, say so in one short sentence."
+            "summary: two or three full sentences for the report. Say what is there, "
+            "where in the picture and near what, what it looks like (size, color, "
+            "clothing, anything carried) and what it is doing. Leave out what you "
+            "cannot see. Do not mention the picture, the camera or the time. If nothing "
+            "is there, say so in one short sentence."
         )

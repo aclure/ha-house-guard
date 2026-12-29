@@ -21,6 +21,13 @@ if TYPE_CHECKING:
 MANY_FALSE_ALARMS = 6
 # Enough for the AI. The report itself always lists everything.
 MAX_FACTS = 60
+RATINGS = {
+    "none": "no threat",
+    "low": "low",
+    "medium": "medium",
+    "high": "high",
+    UNCHECKED: "not checked by the AI",
+}
 
 TITLES = {
     NIGHT: "Night report",
@@ -41,7 +48,7 @@ AI_STRUCTURE = {
         "selector": {"text": {}},
     },
     "summary": {
-        "description": "One paragraph of three to six sentences",
+        "description": "One paragraph of three to eight sentences, with times",
         "required": True,
         "selector": {"text": {"multiline": True}},
     },
@@ -123,7 +130,13 @@ async def build_report(
     )
     report["by_ai"] = answer is not None
     if answer:
-        report["summary"] = str(answer["summary"]).strip()
+        # The alerts are counted here, because a small AI can get them wrong.
+        alerts = report["alerts"]
+        report["summary"] = f"{str(answer['summary']).strip()} " + (
+            f"{_many(alerts, 'alert')} {'was' if alerts == 1 else 'were'} sent."
+            if alerts
+            else "No alert was sent."
+        )
         if headline := str(answer.get("headline") or "").strip():
             report["headline"] = headline
     return report
@@ -184,7 +197,7 @@ def _advice(report: dict[str, Any]) -> list[str]:
 
 
 def _instructions(report: dict[str, Any], length: timedelta) -> str:
-    style = "%a %H:%M" if length > timedelta(hours=20) else "%H:%M"
+    style = "%a %-I:%M %p" if length > timedelta(hours=20) else "%-I:%M %p"
 
     def at(timestamp: int) -> str:
         return dt_util.as_local(dt_util.utc_from_timestamp(timestamp)).strftime(style)
@@ -192,7 +205,7 @@ def _instructions(report: dict[str, Any], length: timedelta) -> str:
     events = report["events"]
     facts = [
         f"Watch: {at(report['start'])} to {at(report['end'])}.",
-        f"Events: {len(events)}. Alerts sent to the owner: {report['alerts']}.",
+        f"Events: {len(events)}.",
     ]
     # With too many, the serious ones matter most.
     if len(events) > MAX_FACTS:
@@ -200,17 +213,28 @@ def _instructions(report: dict[str, Any], length: timedelta) -> str:
         facts.append("Only the serious events are listed here.")
         events = serious
     facts += [
-        f"{at(e['ts'])}, {e['camera']} camera, threat {e['level']}: {e['summary']}"
+        f"{at(e['ts'])}, {e['camera']} camera, set off by \"{e['sensor']}\", rated "
+        f"{RATINGS.get(e['level'], e['level'])}: {e['summary']}"
         for e in events
     ]
     checks, bad = _checks(report)
-    facts.append(f"Door checks: {checks}, of which {bad} found a problem.")
+    if checks:
+        rounds = [door["ts"] for door in report["doors"] if door["kind"] == "round"]
+        facts.append(
+            f"Door checks: {checks}, the first at {at(rounds[0])} and the last at "
+            f"{at(rounds[-1])}. "
+            + (f"{bad} found a problem." if bad else "None found a problem.")
+        )
     facts += [
         f"{at(door['ts'])}, {door['text']}"
         for door in report["doors"]
         if door["kind"] == "change" or "all doors locked" not in door["text"]
     ][:MAX_FACTS]
-    facts.append(f"False alarms by cameras: {sum(report['false_alarms'].values())}.")
+    if report["false_alarms"]:
+        cameras = ", ".join(f"{k} {v}" for k, v in report["false_alarms"].items())
+        facts.append(
+            f"False alarms, where the camera went off but nothing was there: {cameras}."
+        )
     if report["offline"]:
         facts.append(f"Cameras offline: {', '.join(report['offline'])}.")
     return (
@@ -221,7 +245,12 @@ def _instructions(report: dict[str, Any], length: timedelta) -> str:
         "greeting or headings.\n"
         "headline: one short sentence that sums up the watch, such as whether it was "
         "quiet.\n"
-        "summary: one paragraph of three to six sentences: how busy it was, the notable "
-        "events in order with their camera and time, the doors, and whether an alert "
-        "was sent.\n\nFACTS\n" + "\n".join(facts)
+        "summary: one paragraph of three to eight sentences. Start with the period of "
+        "the watch and how busy it was. Then tell the notable events in order. For each "
+        "one give the time, the camera, what set it off, the rating, and everything the "
+        "facts say about what was seen, such as its place, size, color and movement. "
+        "Then the doors, with times, and last any false alarms with their camera. Be "
+        "exact: never write only that activity occurred or that something was seen. "
+        "Copy times just as they are in the facts, such as 11:55 PM, and never spell "
+        "them out in words. Do not write about alerts.\n\nFACTS\n" + "\n".join(facts)
     )
